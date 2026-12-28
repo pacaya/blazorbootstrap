@@ -29,6 +29,11 @@ public partial class Grid<TItem> : BlazorBootstrapComponentBase
 
     private int pageSize;
 
+    /// <summary>
+    /// Columns that are sorted, in sort order. Used when <see cref="AllowMultiSorting" /> is true.
+    /// </summary>
+    private readonly List<GridColumn<TItem>> sortedColumns = new();
+
     private bool requestInProgress = false;
 
     private HashSet<TItem> selectedItems = new();
@@ -195,10 +200,27 @@ public partial class Grid<TItem> : BlazorBootstrapComponentBase
             await RefreshDataAsync(false);
     }
 
-    internal async Task SortingChangedAsync(GridColumn<TItem> column)
+    internal async Task SortingChangedAsync(GridColumn<TItem> column, bool addToSorting = false)
     {
         if (columns == null || !columns.Any())
             return;
+
+        if (AllowMultiSorting)
+        {
+            if (addToSorting && TryChangeMultiSorting(column))
+            {
+                await SaveGridSettingsAsync();
+                await RefreshDataAsync(false);
+                return;
+            }
+
+            // A plain click sorts by this column only, so the other columns are reset before the usual logic runs.
+            columns.ForEach(c =>
+                            {
+                                if (c.Id != column.Id)
+                                    c.currentSortDirection = SortDirection.None;
+                            });
+        }
 
         // check sorting enabled on any of the columns
         var sortedColumn = columns.FirstOrDefault(c => c.currentSortDirection != SortDirection.None);
@@ -229,8 +251,56 @@ public partial class Grid<TItem> : BlazorBootstrapComponentBase
             }
         );
 
+        if (AllowMultiSorting)
+        {
+            sortedColumns.Clear();
+            sortedColumns.AddRange(columns.Where(c => c.currentSortDirection != SortDirection.None));
+        }
+
         await SaveGridSettingsAsync();
         await RefreshDataAsync(false);
+    }
+
+    /// <summary>
+    /// Shift + click: adds the column to the end of the sort order, changes its direction if it is already sorted,
+    /// or removes it when its direction becomes None.
+    /// Returns false when no sorted column would be left, so the single-column logic applies the default sorting.
+    /// </summary>
+    private bool TryChangeMultiSorting(GridColumn<TItem> column)
+    {
+        // Drop columns that are no longer sorted (e.g. after the settings were loaded).
+        sortedColumns.RemoveAll(c => c.currentSortDirection == SortDirection.None && c.Id != column.Id);
+
+        // The first Shift + click keeps the sorting the grid currently shows (usually the default column).
+        if (!sortedColumns.Any())
+            sortedColumns.AddRange(columns.Where(c => c.Id != column.Id && c.currentSortDirection != SortDirection.None));
+
+        if (column.currentSortDirection == SortDirection.None)
+        {
+            sortedColumns.RemoveAll(c => c.Id == column.Id);
+
+            if (!sortedColumns.Any())
+                return false;
+        }
+        else if (!sortedColumns.Any(c => c.Id == column.Id))
+        {
+            sortedColumns.Add(column);
+        }
+
+        gridCurrentState = new GridState<TItem>(gridCurrentState.PageIndex, sortedColumns.SelectMany(c => c.GetSorting()).ToList());
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns the 1-based position of the column in a multi-column sort, or 0 when the grid sorts by one column or less.
+    /// </summary>
+    internal int GetSortOrder(GridColumn<TItem> column)
+    {
+        if (!AllowMultiSorting || sortedColumns.Count < 2)
+            return 0;
+
+        return sortedColumns.FindIndex(c => c.Id == column.Id) + 1;
     }
 
     private async Task CheckOrUnCheckAll() => await JSRuntime.InvokeVoidAsync("window.blazorBootstrap.grid.checkOrUnCheckAll", $".bb-grid-form-check-{headerCheckboxId} > input.form-check-input", allItemsSelected);
@@ -562,6 +632,15 @@ public partial class Grid<TItem> : BlazorBootstrapComponentBase
     /// </summary>
     [Parameter]
     public bool AllowSorting { get; set; }
+
+    /// <summary>
+    /// Gets or sets the multi-column sorting. Works only when <see cref="AllowSorting" /> is true.
+    /// When enabled, Shift + click on a column header adds the column to the current sorting
+    /// (a plain click still sorts by that column only), and the header shows the column's position in the sort order.
+    /// All sorted columns are passed in <see cref="GridDataProviderRequest{TItem}.Sorting" />.
+    /// </summary>
+    [Parameter]
+    public bool AllowMultiSorting { get; set; }
 
     /// <summary>
     /// Automatically hides the paging controls when the grid item count is less than or equal to the <see cref="PageSize" />
