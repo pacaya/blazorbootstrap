@@ -4,7 +4,7 @@
 
     <PackageId>Sf.Blazor.Bootstrap</PackageId>
     <Version>2.2.1</Version>
-    <PackageVersion>2.2.1</PackageVersion>
+    <PackageVersion>2.2.1.5</PackageVersion>
 
     <!--<PackageIconUrl></PackageIconUrl>-->
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
@@ -38,6 +38,14 @@
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
+  </ItemGroup>
+
+  <ItemGroup Label="Packaging">
+    <Content Include="build\BlazorBootstrap.targets" PackagePath="build\BlazorBootstrap.targets" />
+
+<!--    <Content Include="wwwroot/*.js">-->
+<!--      <Pack>true</Pack>-->
+<!--    </Content>-->
   </ItemGroup>
 
   <ItemGroup>
