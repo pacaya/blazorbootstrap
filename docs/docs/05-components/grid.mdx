@@ -26,6 +26,7 @@ Use Blazor Bootstrap grid component to display tabular data from the data source
 | AllowRowClick | bool | false | | Gets or sets the allow row click. | 1.9.5 |
 | AllowSelection | bool | false | | Gets or sets the grid selection. | 1.8.0 |
 | AllowSorting | bool | false | | Gets or sets the grid sorting. | 1.0.0 |
+| AllowMultiSorting | bool | false | | Gets or sets the multi-column sorting. Works only when `AllowSorting` is true. Shift + click on a column header adds the column to the current sorting; a plain click sorts by that column only. All sorted columns are passed in `GridDataProviderRequest.Sorting`. | 2.2.1.6 |
 | AutoHidePaging | bool | false | | Automatically hides the paging controls when the grid item count is less than or equal to the `PageSize` and this property is set to `true`. | 1.10.5 |
 | ChildContent | RenderFragment | | ✔️ | Gets or sets the content to be rendered within the component. | 1.0.0 |
 | Data | `IEnumerable<TItem>` | | | Gets or sets the grid data. | 1.4.3 |

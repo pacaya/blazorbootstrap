@@ -113,7 +113,7 @@ public partial class GridColumn<TItem> : BlazorBootstrapComponentBase
 
     internal void SetFilterValue(string filterValue) => FilterValue = this.filterValue = filterValue;
 
-    private async Task OnSortClickAsync()
+    private async Task OnSortClickAsync(MouseEventArgs args)
     {
         // toggle the direction
         if (currentSortDirection == SortDirection.Ascending)
@@ -123,7 +123,7 @@ public partial class GridColumn<TItem> : BlazorBootstrapComponentBase
         else if (currentSortDirection == SortDirection.None)
             currentSortDirection = SortDirection = SortDirection.Ascending;
 
-        await Parent.SortingChangedAsync(this);
+        await Parent.SortingChangedAsync(this, args.ShiftKey);
     }
 
     #endregion
@@ -297,7 +297,11 @@ public partial class GridColumn<TItem> : BlazorBootstrapComponentBase
                 if (CanSort())
                 {
                     builder.AddAttribute(104, "role", "button");
-                    builder.AddAttribute(105, "onclick", async () => await OnSortClickAsync());
+                    builder.AddAttribute(105, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnSortClickAsync));
+
+                    // Shift + click would otherwise select the header text.
+                    if (Parent.AllowMultiSorting)
+                        builder.AddEventPreventDefaultAttribute(113, "onmousedown", true);
                 }
 
                 builder.OpenElement(106, "span"); // open: span
@@ -319,6 +323,17 @@ public partial class GridColumn<TItem> : BlazorBootstrapComponentBase
 
                     builder.AddAttribute(111, "class", sortIcon);
                     builder.CloseElement(); // close: i
+
+                    var sortOrder = Parent.GetSortOrder(this);
+
+                    if (sortOrder > 0)
+                    {
+                        builder.OpenElement(114, "sup"); // open: sup
+                        builder.AddAttribute(115, "class", "ms-1");
+                        builder.AddContent(116, sortOrder);
+                        builder.CloseElement(); // close: sup
+                    }
+
                     builder.CloseElement(); // close: span
                 }
             }
